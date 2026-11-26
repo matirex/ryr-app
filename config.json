@@ -1,0 +1,10 @@
+{
+  "origin": "WRO",
+  "destination": "PMO",
+  "outbound_date": "2027-05-22",
+  "return_date": "2027-05-30",
+  "adults": 1,
+  "currency": "PLN",
+  "price_threshold": 700,
+  "ryanair_trip_url": "https://www.ryanair.com/pl/pl/trip/flights/select?adults=1&teens=0&children=0&infants=0&dateOut={outbound_date}&dateIn={return_date}&originIata={origin}&destinationIata={destination}"
+}

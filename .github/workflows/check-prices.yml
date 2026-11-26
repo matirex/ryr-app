@@ -1,0 +1,47 @@
+name: Sprawdz ceny lotow Ryanair
+
+on:
+  schedule:
+    - cron: "17 5 * * *"   # ok. 7:17 czasu lokalnego (CEST), zima ok. 6:17
+    - cron: "43 17 * * *"  # ok. 19:43 czasu lokalnego (CEST), zima ok. 18:43
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ryanair-price-check
+  cancel-in-progress: false
+
+jobs:
+  check-prices:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Sprawdz ceny
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+        run: python check_prices.py
+
+      - name: Commituj historie cen (jesli sa zmiany)
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data
+          if ! git diff --cached --quiet -- data; then
+            git commit -m "Aktualizacja historii cen Ryanair"
+            git push
+          else
+            echo "Brak zmian w historii cen w data/ - nic do commitowania."
+          fi

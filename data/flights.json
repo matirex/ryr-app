@@ -1,0 +1,11 @@
+[
+  {
+    "file": "data/WRO-PMO_2027-05-22_2027-05-30.csv",
+    "origin": "WRO",
+    "destination": "PMO",
+    "outbound_date": "2027-05-22",
+    "return_date": "2027-05-30",
+    "currency": "PLN",
+    "price_threshold": 700
+  }
+]

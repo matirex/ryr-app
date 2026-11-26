@@ -1,0 +1,483 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ceny lotów</title>
+<meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Ceny lotów">
+<meta name="theme-color" content="#f4f4f2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111110" media="(prefers-color-scheme: dark)">
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #f4f4f2;
+    --surface: #fcfcfb;
+    --border: #e2e1dc;
+    --text-primary: #0b0b0b;
+    --text-secondary: #52514e;
+    --text-muted: #7a7974;
+    --grid: #ebeae6;
+    --series: #2a78d6;
+    --series-fill: rgba(42, 120, 214, 0.08);
+    --threshold: #7a7974;
+    --good: #0a7d32;
+    --bad: #c2362f;
+    --accent: #2a78d6;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+      --bg: #111110;
+      --surface: #1a1a19;
+      --border: #2e2e2c;
+      --text-primary: #f0efec;
+      --text-secondary: #c3c2b7;
+      --text-muted: #8f8e88;
+      --grid: #2a2a28;
+      --series: #3987e5;
+      --series-fill: rgba(57, 135, 229, 0.12);
+      --threshold: #8f8e88;
+      --good: #3fbf6a;
+      --bad: #ef6b63;
+      --accent: #5b9eee;
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #111110;
+    --surface: #1a1a19;
+    --border: #2e2e2c;
+    --text-primary: #f0efec;
+    --text-secondary: #c3c2b7;
+    --text-muted: #8f8e88;
+    --grid: #2a2a28;
+    --series: #3987e5;
+    --series-fill: rgba(57, 135, 229, 0.12);
+    --threshold: #8f8e88;
+    --good: #3fbf6a;
+    --bad: #ef6b63;
+    --accent: #5b9eee;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text-primary);
+    font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    padding:
+      calc(24px + env(safe-area-inset-top, 0px))
+      calc(16px + env(safe-area-inset-right, 0px))
+      calc(40px + env(safe-area-inset-bottom, 0px))
+      calc(16px + env(safe-area-inset-left, 0px));
+    -webkit-text-size-adjust: 100%;
+  }
+  .head-right { display: flex; align-items: center; gap: 10px; }
+  .refresh {
+    font: inherit; font-size: 13px; color: var(--accent);
+    background: var(--surface); border: 1px solid var(--border); border-radius: 999px;
+    padding: 5px 12px; cursor: pointer; -webkit-tap-highlight-color: transparent;
+  }
+  .refresh:disabled { color: var(--text-muted); cursor: default; }
+  .wrap { max-width: 1200px; margin: 0 auto; }
+  header.page { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin-bottom: 20px; }
+  header.page h1 { font-size: 20px; margin: 0; font-weight: 650; letter-spacing: -0.01em; }
+  header.page .meta { color: var(--text-muted); font-size: 13px; }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr)); gap: 16px; }
+
+  .tile {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 18px 14px;
+    display: flex; flex-direction: column; gap: 12px;
+    min-width: 0;
+  }
+  .tile-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+  .route { font-size: 17px; font-weight: 650; letter-spacing: 0.01em; }
+  .route .arrow { color: var(--text-muted); font-weight: 400; margin: 0 2px; }
+  .dates { color: var(--text-secondary); font-size: 13px; font-variant-numeric: tabular-nums; }
+
+  .hero { display: flex; align-items: baseline; gap: 4px 12px; flex-wrap: wrap; }
+  .price { font-size: 32px; font-weight: 650; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .price .cur { font-size: 15px; font-weight: 500; color: var(--text-secondary); margin-left: 4px; letter-spacing: 0; }
+  .delta { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .delta.down { color: var(--good); }
+  .delta.up { color: var(--bad); }
+  .delta.same { color: var(--text-muted); font-weight: 500; }
+  .split { color: var(--text-muted); font-size: 12.5px; font-variant-numeric: tabular-nums; margin-top: -8px; }
+
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .stat { border-top: 1px solid var(--border); padding-top: 6px; min-width: 0; }
+  .stat .k { color: var(--text-muted); font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.04em; }
+  .stat .v { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .stat .s { color: var(--text-muted); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+
+  .chart { position: relative; height: 170px; }
+  .chart svg { display: block; width: 100%; height: 100%; overflow: visible; }
+  .chart .axis text { fill: var(--text-muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .chart .gridline { stroke: var(--grid); stroke-width: 1; }
+  .chart .line { fill: none; stroke: var(--series); stroke-width: 2; stroke-linejoin: round; }
+  .chart .area { fill: var(--series-fill); }
+  .chart .thr { stroke: var(--threshold); stroke-width: 1; stroke-dasharray: 4 4; }
+  .chart .thr-label { fill: var(--text-muted); font-size: 11px; }
+  .chart .cross { stroke: var(--text-muted); stroke-width: 1; }
+  .chart .dot { fill: var(--series); stroke: var(--surface); stroke-width: 2; }
+  .tooltip {
+    position: absolute; pointer-events: none; z-index: 2;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.12);
+    padding: 6px 9px; font-size: 12px; white-space: nowrap;
+    transform: translate(-50%, calc(-100% - 10px));
+  }
+  .tooltip strong { display: block; font-size: 14px; font-variant-numeric: tabular-nums; }
+  .tooltip span { color: var(--text-muted); font-variant-numeric: tabular-nums; }
+
+  .recent h3 { margin: 0 0 4px; font-size: 11.5px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .recent table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 13px; }
+  .recent td { padding: 4px 0; border-top: 1px solid var(--border); }
+  .recent td.when { color: var(--text-secondary); }
+  .recent td.num { text-align: right; }
+  .recent td.d { text-align: right; width: 88px; }
+
+  .tile-foot { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; color: var(--text-muted); font-size: 12px; }
+  .tile-foot a { color: var(--accent); text-decoration: none; }
+  .tile-foot a:hover { text-decoration: underline; }
+
+  .notice { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; color: var(--text-secondary); }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="page">
+    <h1>Ceny lotów Ryanair</h1>
+    <div class="head-right">
+      <div class="meta" id="meta">Wczytywanie…</div>
+      <button class="refresh" id="refresh" type="button">Odśwież</button>
+    </div>
+  </header>
+  <main class="grid" id="grid"></main>
+</div>
+
+<script>
+(() => {
+  const MANIFEST = "data/flights.json";
+  const RECENT_COUNT = 5;
+
+  const moneyFmt = new Intl.NumberFormat("pl-PL", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const intFmt = new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 0 });
+  const dayFmt = new Intl.DateTimeFormat("pl-PL", { day: "2-digit", month: "2-digit" });
+  const dateTimeFmt = new Intl.DateTimeFormat("pl-PL", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+  const tripDayFmt = new Intl.DateTimeFormat("pl-PL", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+
+  const el = (tag, cls, text) => {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  };
+  const svgEl = (tag, attrs) => {
+    const n = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    for (const [k, v] of Object.entries(attrs || {})) n.setAttribute(k, v);
+    return n;
+  };
+
+  function parseCsv(text) {
+    const lines = text.trim().split(/\r?\n/);
+    const head = lines.shift().split(",");
+    return lines.filter(Boolean).map(line => {
+      const cells = line.split(",");
+      const row = {};
+      head.forEach((h, i) => row[h] = cells[i]);
+      return {
+        t: new Date(row.timestamp_utc),
+        out: parseFloat(row.price_outbound),
+        ret: parseFloat(row.price_return),
+        total: parseFloat(row.price_total),
+        currency: row.currency,
+      };
+    }).filter(r => !isNaN(r.total) && !isNaN(r.t));
+  }
+
+  // Kolejne odczyty z ta sama suma zwijamy do jednej "zmiany ceny".
+  function priceChanges(rows) {
+    const out = [];
+    for (const r of rows) {
+      if (!out.length || out[out.length - 1].total !== r.total) out.push(r);
+    }
+    return out;
+  }
+
+  function deltaNode(diff, currency, suffix) {
+    const n = el("span", "delta");
+    if (Math.abs(diff) < 0.005) {
+      n.classList.add("same");
+      n.textContent = "bez zmian" + (suffix || "");
+    } else {
+      n.classList.add(diff < 0 ? "down" : "up");
+      n.textContent = (diff < 0 ? "▼ −" : "▲ +") + moneyFmt.format(Math.abs(diff)) + " " + currency + (suffix || "");
+    }
+    return n;
+  }
+
+  function tripDate(iso) {
+    return tripDayFmt.format(new Date(iso + "T00:00:00Z"));
+  }
+
+  function ryanairLink(f) {
+    const p = new URLSearchParams({
+      adults: "1", teens: "0", children: "0", infants: "0",
+      dateOut: f.outbound_date, dateIn: f.return_date,
+      originIata: f.origin, destinationIata: f.destination,
+    });
+    return "https://www.ryanair.com/pl/pl/trip/flights/select?" + p.toString();
+  }
+
+  function niceTicks(lo, hi, count) {
+    const span = hi - lo || 1;
+    const raw = span / count;
+    const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+    const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => span / s <= count) || 10 * mag;
+    const start = Math.floor(lo / step) * step;
+    const end = Math.ceil(hi / step) * step;
+    const ticks = [];
+    for (let v = start; v <= end + step / 2; v += step) ticks.push(Math.round(v * 100) / 100);
+    return ticks;
+  }
+
+  function drawChart(box, rows, flight) {
+    box.replaceChildren();
+    const W = box.clientWidth, H = box.clientHeight;
+    if (!W || rows.length === 0) return;
+    const m = { top: 10, right: 8, bottom: 22, left: 44 };
+    const iw = W - m.left - m.right, ih = H - m.top - m.bottom;
+
+    const thr = flight.price_threshold;
+    const vals = rows.map(r => r.total);
+    let lo = Math.min(...vals), hi = Math.max(...vals);
+    if (typeof thr === "number") { lo = Math.min(lo, thr); hi = Math.max(hi, thr); }
+    const ticks = niceTicks(lo, hi, 4);
+    const y0 = ticks[0], y1 = ticks[ticks.length - 1];
+    const t0 = +rows[0].t, t1 = +rows[rows.length - 1].t;
+    const x = t => m.left + (t1 === t0 ? iw / 2 : ((+t - t0) / (t1 - t0)) * iw);
+    const y = v => m.top + ih - ((v - y0) / (y1 - y0 || 1)) * ih;
+
+    const svg = svgEl("svg", { width: W, height: H, role: "img",
+      "aria-label": `Cena łączna ${flight.origin}–${flight.destination} w czasie` });
+
+    const axis = svgEl("g", { class: "axis" });
+    for (const v of ticks) {
+      axis.appendChild(svgEl("line", { class: "gridline", x1: m.left, x2: W - m.right, y1: y(v), y2: y(v) }));
+      const lab = svgEl("text", { x: m.left - 6, y: y(v) + 4, "text-anchor": "end" });
+      lab.textContent = intFmt.format(v);
+      axis.appendChild(lab);
+    }
+    // 3 etykiety dat: poczatek, srodek, koniec
+    const xTicks = t1 === t0 ? [t0] : [t0, t0 + (t1 - t0) / 2, t1];
+    xTicks.forEach((t, i) => {
+      const anchor = xTicks.length === 1 ? "middle" : ["start", "middle", "end"][i];
+      const lab = svgEl("text", { x: x(t), y: H - 4, "text-anchor": anchor });
+      lab.textContent = dayFmt.format(new Date(t));
+      axis.appendChild(lab);
+    });
+    svg.appendChild(axis);
+
+    if (typeof thr === "number") {
+      svg.appendChild(svgEl("line", { class: "thr", x1: m.left, x2: W - m.right, y1: y(thr), y2: y(thr) }));
+      const tl = svgEl("text", { class: "thr-label", x: W - m.right, y: y(thr) - 5, "text-anchor": "end" });
+      tl.textContent = "próg " + intFmt.format(thr);
+      svg.appendChild(tl);
+    }
+
+    // Linia schodkowa: cena obowiazuje do kolejnego odczytu.
+    let d = `M${x(rows[0].t)},${y(rows[0].total)}`;
+    for (let i = 1; i < rows.length; i++) d += `H${x(rows[i].t)}V${y(rows[i].total)}`;
+    const area = d + `V${m.top + ih}H${x(rows[0].t)}Z`;
+    svg.appendChild(svgEl("path", { class: "area", d: area }));
+    svg.appendChild(svgEl("path", { class: "line", d }));
+
+    const last = rows[rows.length - 1];
+    svg.appendChild(svgEl("circle", { class: "dot", cx: x(last.t), cy: y(last.total), r: 4 }));
+
+    // Hover: celownik przyciagany do najblizszego odczytu.
+    const cross = svgEl("line", { class: "cross", y1: m.top, y2: m.top + ih, visibility: "hidden" });
+    const hdot = svgEl("circle", { class: "dot", r: 4, visibility: "hidden" });
+    svg.appendChild(cross);
+    svg.appendChild(hdot);
+    const tip = el("div", "tooltip");
+    tip.hidden = true;
+    const tipVal = el("strong"), tipWhen = el("span");
+    tip.append(tipVal, tipWhen);
+
+    const hit = svgEl("rect", { x: m.left, y: 0, width: iw, height: H, fill: "transparent" });
+    svg.appendChild(hit);
+    const hide = () => { cross.setAttribute("visibility", "hidden"); hdot.setAttribute("visibility", "hidden"); tip.hidden = true; };
+    hit.addEventListener("pointermove", ev => {
+      const rect = svg.getBoundingClientRect();
+      const px = ev.clientX - rect.left;
+      let best = rows[0], bd = Infinity;
+      for (const r of rows) { const dd = Math.abs(x(r.t) - px); if (dd < bd) { bd = dd; best = r; } }
+      const cx = x(best.t), cy = y(best.total);
+      cross.setAttribute("x1", cx); cross.setAttribute("x2", cx); cross.setAttribute("visibility", "visible");
+      hdot.setAttribute("cx", cx); hdot.setAttribute("cy", cy); hdot.setAttribute("visibility", "visible");
+      tipVal.textContent = moneyFmt.format(best.total) + " " + best.currency;
+      tipWhen.textContent = dateTimeFmt.format(best.t) + " · " + moneyFmt.format(best.out) + " + " + moneyFmt.format(best.ret);
+      tip.hidden = false;
+      const tw = tip.offsetWidth;
+      tip.style.left = Math.min(Math.max(cx, tw / 2), W - tw / 2) + "px";
+      tip.style.top = cy + "px";
+    });
+    hit.addEventListener("pointerleave", hide);
+
+    box.append(svg, tip);
+  }
+
+  function buildTile(flight, rows) {
+    const tile = el("article", "tile");
+
+    const head = el("div", "tile-head");
+    const route = el("div", "route");
+    route.append(document.createTextNode(flight.origin), el("span", "arrow", " ⇄ "), document.createTextNode(flight.destination));
+    head.append(route, el("div", "dates", tripDate(flight.outbound_date) + " – " + tripDate(flight.return_date)));
+    tile.appendChild(head);
+
+    if (!rows.length) {
+      tile.appendChild(el("p", "notice", "Brak odczytów cen dla tego lotu."));
+      return tile;
+    }
+
+    const cur = flight.currency;
+    const last = rows[rows.length - 1];
+    const changes = priceChanges(rows);
+    const prevChange = changes.length > 1 ? changes[changes.length - 2] : null;
+
+    const hero = el("div", "hero");
+    const price = el("div", "price", moneyFmt.format(last.total));
+    price.appendChild(el("span", "cur", cur));
+    hero.appendChild(price);
+    if (prevChange) hero.appendChild(deltaNode(last.total - prevChange.total, cur, " od poprzedniej ceny"));
+    tile.appendChild(hero);
+    tile.appendChild(el("div", "split", `tam ${moneyFmt.format(last.out)} + powrót ${moneyFmt.format(last.ret)} ${cur} · najtańsza taryfa, bez bagażu`));
+
+    const minRow = rows.reduce((a, b) => (b.total < a.total ? b : a));
+    const maxRow = rows.reduce((a, b) => (b.total > a.total ? b : a));
+    const stats = el("div", "stats");
+    const stat = (k, v, s) => { const n = el("div", "stat"); n.append(el("div", "k", k), el("div", "v", v), el("div", "s", s)); return n; };
+    stats.append(
+      stat("Minimum", moneyFmt.format(minRow.total), dayFmt.format(minRow.t)),
+      stat("Maksimum", moneyFmt.format(maxRow.total), dayFmt.format(maxRow.t)),
+      typeof flight.price_threshold === "number"
+        ? stat("Próg alertu", moneyFmt.format(flight.price_threshold),
+            last.total <= flight.price_threshold ? "osiągnięty" : "brakuje " + intFmt.format(last.total - flight.price_threshold))
+        : stat("Próg alertu", "—", "")
+    );
+    tile.appendChild(stats);
+
+    const chart = el("div", "chart");
+    tile.appendChild(chart);
+
+    const recent = el("div", "recent");
+    recent.appendChild(el("h3", null, "Ostatnie zmiany ceny"));
+    const table = el("table");
+    const cap = el("caption", "sr-only", "Ostatnie zmiany ceny łącznej");
+    table.appendChild(cap);
+    const tb = el("tbody");
+    const shown = changes.slice(-RECENT_COUNT).reverse();
+    shown.forEach((r, i) => {
+      const tr = el("tr");
+      const older = changes[changes.length - 2 - i];
+      tr.append(el("td", "when", dateTimeFmt.format(r.t)), el("td", "num", moneyFmt.format(r.total) + " " + cur));
+      const dtd = el("td", "d");
+      if (older) dtd.appendChild(deltaNode(r.total - older.total, cur, "")); else dtd.appendChild(el("span", "delta same", "pierwszy odczyt"));
+      tr.appendChild(dtd);
+      tb.appendChild(tr);
+    });
+    table.appendChild(tb);
+    recent.appendChild(table);
+    tile.appendChild(recent);
+
+    const foot = el("div", "tile-foot");
+    foot.appendChild(el("span", null, `Ostatni odczyt ${dateTimeFmt.format(last.t)} · ${rows.length} odczytów`));
+    const a = el("a", null, "Otwórz w Ryanair ↗");
+    a.href = ryanairLink(flight);
+    a.target = "_blank";
+    a.rel = "noopener";
+    foot.appendChild(a);
+    tile.appendChild(foot);
+
+    const ro = new ResizeObserver(() => drawChart(chart, rows, flight));
+    ro.observe(chart);
+    return tile;
+  }
+
+  let loading = false;
+  let loadedAt = 0;
+
+  async function main() {
+    if (loading) return;
+    loading = true;
+    const grid = document.getElementById("grid");
+    const meta = document.getElementById("meta");
+    const btn = document.getElementById("refresh");
+    btn.disabled = true;
+    btn.textContent = "Odświeżanie…";
+    grid.replaceChildren();
+    try {
+      const res = await fetch(MANIFEST, { cache: "no-cache" });
+      if (!res.ok) throw new Error(`${MANIFEST}: HTTP ${res.status}`);
+      const flights = await res.json();
+      if (!flights.length) {
+        meta.textContent = "";
+        grid.appendChild(el("div", "notice", "Brak monitorowanych lotów."));
+        return;
+      }
+      const data = await Promise.all(flights.map(async f => {
+        try {
+          const r = await fetch(f.file, { cache: "no-cache" });
+          if (!r.ok) throw new Error();
+          return parseCsv(await r.text()).filter(row => row.currency === f.currency);
+        } catch { return []; }
+      }));
+      let latest = null;
+      flights.forEach((f, i) => {
+        grid.appendChild(buildTile(f, data[i]));
+        const l = data[i][data[i].length - 1];
+        if (l && (!latest || l.t > latest)) latest = l.t;
+      });
+      meta.textContent = `${flights.length} ${flights.length === 1 ? "lot" : flights.length < 5 ? "loty" : "lotów"}` +
+        (latest ? ` · ostatnia aktualizacja ${dateTimeFmt.format(latest)}` : "");
+    } catch (err) {
+      meta.textContent = "";
+      grid.appendChild(el("div", "notice", "Nie udało się wczytać danych: " + err.message));
+    } finally {
+      loading = false;
+      loadedAt = Date.now();
+      btn.disabled = false;
+      btn.textContent = "Odśwież";
+    }
+  }
+
+  document.getElementById("refresh").addEventListener("click", main);
+  // Zainstalowana appka na iOS zwykle wznawia sie z pamieci - odswiez dane po powrocie,
+  // jesli minelo kilka minut od ostatniego wczytania.
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && Date.now() - loadedAt > 5 * 60 * 1000) main();
+  });
+  main();
+
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+  }
+})();
+</script>
+</body>
+</html>
