@@ -12,7 +12,7 @@ link w powiadomieniu pozwala to zweryfikowac recznie.
 
 ## Jak to dziala
 
-1. `check_prices.py` czyta parametry lotu z `config.json`.
+1. `check_prices.py` czyta liste lotow z `config.json` i sprawdza je po kolei.
 2. Pobiera (z ponownymi probami przy 429/5xx) kalendarz cen dla miesiaca wylotu i miesiaca powrotu.
 3. Jesli dana data nie wystepuje w kalendarzu albo jest oznaczona jako niedostepna/wyprzedana -
    skrypt konczy sie komunikatem informacyjnym i kodem wyjscia 0 (to nie jest blad - oznacza, ze
@@ -39,20 +39,22 @@ link w powiadomieniu pozwala to zweryfikowac recznie.
 2. W aplikacji dodaj subskrypcje z taka sama nazwa tematu, jaka wpisales w secret `NTFY_TOPIC`.
 3. Od tej pory powiadomienia wyslane przez workflow beda trafiac na telefon/przegladarke.
 
-## Zmiana trasy, dat i progu ceny
+## Loty, daty i progi cen
 
-Wszystko w `config.json`:
+Wszystko w `config.json`: wspolne ustawienia na gorze i lista monitorowanych lotow w `flights`.
+Kazdy lot dziedziczy wspolne ustawienia i moze je nadpisac (np. wlasny `price_threshold`).
 
 ```json
 {
-  "origin": "WRO",
-  "destination": "PMO",
-  "outbound_date": "2027-05-22",
-  "return_date": "2027-05-30",
   "adults": 1,
-  "currency": "EUR",
-  "price_threshold": 150,
-  "ryanair_trip_url": "..."
+  "currency": "PLN",
+  "price_threshold": 700,
+  "ryanair_trip_url": "...",
+  "flights": [
+    { "origin": "WRO", "destination": "PMO", "outbound_date": "2027-05-22", "return_date": "2027-05-30" },
+    { "origin": "WRO", "destination": "CTA", "outbound_date": "2027-05-22", "return_date": "2027-05-29",
+      "price_threshold": 650 }
+  ]
 }
 ```
 
@@ -63,6 +65,10 @@ Wszystko w `config.json`:
 - `price_threshold` - prog w podanej walucie, poniewaz suma cena tam+powrot jest z nim porownywana.
 - `adults` - informacyjnie (fare finder zawsze zwraca najtansza taryfe per osoba, nie mnozy przez
   liczbe pasazerow).
+
+Kazdy lot ma osobny plik historii `data/<ORIGIN>-<DEST>_<wylot>_<powrot>.csv`, osobne alerty
+i osobny kafelek na dashboardzie. Blad jednego lotu nie przerywa sprawdzania pozostalych
+(poza blokada 403/429 - wtedy skrypt konczy prace, zeby nie dokladac zapytan).
 
 Po zmianie commituj plik normalnie - workflow uzyje nowych wartosci przy nastepnym uruchomieniu.
 
@@ -153,7 +159,7 @@ ostatnio wczytane ceny (cache w `sw.js`). Ikony w `icons/`.
 
 ```
 check_prices.py                      # glowny skrypt
-config.json                          # parametry trasy/dat/progu
+config.json                          # lista lotow, daty, progi
 requirements.txt                     # zaleznosci Pythona
 data/flights.json                    # lista monitorowanych lotow (dla dashboardu)
 data/WRO-PMO_2027-05-22_2027-05-30.csv  # historia odczytow dla lotu (nazwa z config.json, tworzona automatycznie)

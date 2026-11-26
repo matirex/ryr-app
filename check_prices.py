@@ -220,6 +220,14 @@ def build_ryanair_link(config: dict) -> str:
     )
 
 
+def load_flights() -> list:
+    """Czyta config.json: wspolne ustawienia na gorze + lista "flights".
+    Kazdy lot dziedziczy wspolne ustawienia i moze je nadpisac (np. price_threshold)."""
+    raw = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
+    defaults = {k: v for k, v in raw.items() if k != "flights"}
+    return [{**defaults, **flight} for flight in raw["flights"]]
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -229,7 +237,25 @@ def main() -> int:
     )
     args = parser.parse_args()
 
-    config = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
+    session = requests.Session()
+    exit_code = 0
+    for i, config in enumerate(load_flights()):
+        if i:
+            time.sleep(random.uniform(2.0, 5.0))
+        print(f"=== {config['origin']}-{config['destination']} {config['outbound_date']} / {config['return_date']} ===")
+        try:
+            exit_code = max(exit_code, check_flight(session, config, args.dry_run))
+        except BlockedError as exc:
+            # Blokada dotyczy calego ruchu do Ryanair - nie probujemy kolejnych lotow.
+            print(f"BLAD: {exc}", file=sys.stderr)
+            return 1
+        except FetchError as exc:
+            print(f"BLAD: {exc}", file=sys.stderr)
+            exit_code = 1
+    return exit_code
+
+
+def check_flight(session: requests.Session, config: dict, dry_run: bool) -> int:
     origin = config["origin"]
     destination = config["destination"]
     outbound_date = config["outbound_date"]
@@ -238,18 +264,9 @@ def main() -> int:
     threshold = config["price_threshold"]
     csv_path = history_path(config)
 
-    session = requests.Session()
-
-    try:
-        price_out, out_available = get_cheapest_price(session, origin, destination, outbound_date, currency)
-        time.sleep(random.uniform(1.0, 3.0))
-        price_ret, ret_available = get_cheapest_price(session, destination, origin, return_date, currency)
-    except BlockedError as exc:
-        print(f"BLAD: {exc}", file=sys.stderr)
-        return 1
-    except FetchError as exc:
-        print(f"BLAD: {exc}", file=sys.stderr)
-        return 1
+    price_out, out_available = get_cheapest_price(session, origin, destination, outbound_date, currency)
+    time.sleep(random.uniform(1.0, 3.0))
+    price_ret, ret_available = get_cheapest_price(session, destination, origin, return_date, currency)
 
     if not out_available or not ret_available:
         print(
@@ -278,7 +295,7 @@ def main() -> int:
         should_alert = False
         print("Cena nie zmienila sie od ostatniego sprawdzenia - alert pominiety (brak duplikatu).")
 
-    if args.dry_run:
+    if dry_run:
         print("[--dry-run] Pominieto zapis do CSV i wyslanie powiadomienia ntfy.")
         print(f"[--dry-run] Alert bylby wyslany: {should_alert}")
         return 0
