@@ -192,7 +192,10 @@ def update_manifest(config: dict, csv_path: Path) -> None:
         "price_threshold": config["price_threshold"],
     }
     flights = [f for f in flights if f.get("file") != entry["file"]] + [entry]
-    flights.sort(key=lambda f: (f["outbound_date"], f["origin"], f["destination"]))
+    # Kolejnosc kafelkow na dashboardzie = kolejnosc lotow w config.json.
+    # Loty usuniete z config.json (zostaje im historia) laduja na koncu.
+    order = {history_path(f).relative_to(BASE_DIR).as_posix(): i for i, f in enumerate(load_flights())}
+    flights.sort(key=lambda f: order.get(f["file"], len(order)))
     MANIFEST_PATH.write_text(json.dumps(flights, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
